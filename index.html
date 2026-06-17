@@ -27,24 +27,40 @@
   </style>
 
   <!-- React and ReactDOM -->
-  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
 
   <!-- Recharts -->
-  <script src="https://unpkg.com/prop-types@15.7.2/prop-types.min.js"></script>
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js" crossorigin></script>
   <script src="https://unpkg.com/recharts@2.12.0/umd/Recharts.js" crossorigin></script>
 
   <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@0.378.0/dist/umd/lucide.min.js" crossorigin></script>
 
   <!-- Babel -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.2/babel.min.js" crossorigin></script>
 </head>
 
 <body>
   <div id="root"></div>
 
   <script type="text/babel">
+
+    // Safety check for dependencies
+    if (!window.React || !window.ReactDOM || !window.Recharts) {
+      document.getElementById('root').innerHTML = `
+        <div style="padding: 20px; color: #ef4444; font-family: sans-serif; background: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px; margin: 20px;">
+          <h2 style="margin-top: 0;">Resource Loading Error</h2>
+          <p>Some required libraries could not be loaded. This might be due to a network issue or an ad-blocker.</p>
+          <ul style="font-size: 14px;">
+            <li>React: ${!!window.React}</li>
+            <li>ReactDOM: ${!!window.ReactDOM}</li>
+            <li>Recharts: ${!!window.Recharts}</li>
+          </ul>
+          <p style="font-size: 12px; color: #64748b;">Please refresh the page or check your internet connection.</p>
+        </div>
+      `;
+    }
 
     const { useState, useRef, useMemo, useEffect } = React;
     const { createRoot } = ReactDOM;
@@ -53,7 +69,7 @@
       Tooltip, Legend, ResponsiveContainer,
       LineChart, Line, ComposedChart, Area, Cell,
       PieChart, Pie, LabelList, ReferenceLine
-    } = window.Recharts;
+    } = window.Recharts || {};
 
     // --- 1. CONFIGURATION & STYLES ---
     const COLORS = {
@@ -9490,28 +9506,60 @@
     const rootElement = document.getElementById('root');
     if (rootElement) {
       const root = ReactDOM.createRoot(rootElement);
-      // Wait for React to render elements then initialize lucide
+      
       const initIcons = () => {
          setTimeout(() => {
-           if (window.lucide && typeof window.lucide.createIcons === 'function') {
-              window.lucide.createIcons();
+           try {
+             if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+             }
+           } catch (e) {
+             console.error('Lucide icons error:', e);
            }
          }, 100);
       };
 
-      // Simple wrapper context for creating icons after render
+      const ErrorDisplay = ({ error }) => (
+        <div style={{ padding: '20px', color: '#ef4444', fontFamily: 'sans-serif', background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '8px', margin: '20px' }}>
+          <h2 style={{ marginTop: 0 }}>Application Error</h2>
+          <p>An error occurred while rendering the dashboard:</p>
+          <pre style={{ fontSize: '12px', background: '#fff', padding: '10px', borderRadius: '4px', overflow: 'auto', border: '1px solid #fee2e2' }}>
+            {error.message}
+          </pre>
+          <p style={{ fontSize: '12px', color: '#64748b' }}>Check the browser console for more details.</p>
+        </div>
+      );
+
+      class ErrorBoundary extends React.Component {
+        constructor(props) { super(props); this.state = { hasError: false, error: null }; }
+        static getDerivedStateFromError(error) { return { hasError: true, error }; }
+        render() {
+          if (this.state.hasError) return <ErrorDisplay error={this.state.error} />;
+          return this.props.children;
+        }
+      }
+
       const AppWrapper = () => {
-         React.useEffect(() => {
+         useEffect(() => {
              initIcons();
-         }, []); // <-- Fix infinite loop
-         return <App />;
+         }, []);
+         return (
+           <ErrorBoundary>
+             <App />
+           </ErrorBoundary>
+         );
       };
 
-      root.render(
-        <React.StrictMode>
-          <AppWrapper />
-        </React.StrictMode>
-      );
+      try {
+        root.render(
+          <React.StrictMode>
+            <AppWrapper />
+          </React.StrictMode>
+        );
+      } catch (e) {
+        console.error('Render error:', e);
+        rootElement.innerHTML = `<div style="padding: 20px; color: #ef4444;">Render Error: ${e.message}</div>`;
+      }
     }
   </script>
 </body>
